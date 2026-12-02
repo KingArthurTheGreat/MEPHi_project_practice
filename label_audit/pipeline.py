@@ -29,8 +29,8 @@ def inspect_record(record, spec, provider, index, trace, arbitration="full"):
             field, value = next(iter(update.items()))
             event = {"agent": "arbiter" if field == "decision" else field,
                      "record_id": record.id, "result": value.copy()}
-            if node == "keep_existing":
-                event["agent"] = "keep_existing"
+            if node in ("keep_existing", "verify_change"):
+                event["agent"] = node
             if rechecking:
                 event["recheck"] = True
             trace.append(event)
@@ -39,8 +39,10 @@ def inspect_record(record, spec, provider, index, trace, arbitration="full"):
 
 
 def run_audit(records, taxonomy, provider, budget=20, queue_goal="errors", arbitration="full"):
-    if arbitration not in ("full", "selective"):
+    if arbitration not in ("full", "selective", "verify_changes"):
         raise ValueError("Неизвестный режим арбитража.")
+    if arbitration == "verify_changes" and provider.mode != "llm":
+        raise ValueError("Для проверки оснований смены метки выберите режим LLM.")
     validate_queue_goal(queue_goal)
     if not records:
         raise ValueError("Нельзя проверить пустой набор.")

@@ -48,6 +48,13 @@ def retry_delay(headers, default=5.0):
 
 
 PROMPTS = {
+    "verify_change": """Проверь предложение заменить исходный класс current на proposed. Сопоставь
+актуальную просьбу клиента с обоими определениями и общими правилами. Учти отрицания, уже
+решённые проблемы, альтернативы и вторую просьбу. Если предложенный класс однозначно подходит
+лучше исходного, выбери confirm. При недостатке данных, корректной исходной метке или другой
+возможной теме выбери review. В evidence укажи дословный фрагмент text, в rule — дословный
+фрагмент определения одного из двух классов или общего правила. В reason объясни применимость
+обоих классов к этой просьбе. Верни verdict, evidence, rule, reason в JSON.""",
     "single_audit": """Самостоятельно проверь текущую метку обращения по classes и rules.
 Учитывай отрицания, исключения и актуальное намерение. При одном ясном классе выбери keep,
 если метка верна, или change, если её нужно исправить. Для keep и change укажи итоговый класс.
@@ -134,6 +141,8 @@ def response_schema(role, payload=None):
     strings = {"type": "array", "items": string}
     confidence = {"type": "number", "minimum": 0, "maximum": 1}
     fields = {
+        "verify_change": {"verdict": {"type": "string", "enum": ["confirm", "review"]},
+                          "evidence": string, "rule": string, "reason": string},
         "single_audit": {"action": {"type": "string", "enum": ["keep", "change", "review"]},
                          "proposed_label": {"type": ["string", "null"]},
                          "confidence": confidence, "reason": string},

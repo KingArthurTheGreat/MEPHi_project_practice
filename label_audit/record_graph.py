@@ -67,7 +67,16 @@ def arbitrate(state: RecordState, runtime: Runtime[AuditContext]):
     )}
 
 
-def next_step(state: RecordState):
+def verify_change(state: RecordState, runtime: Runtime[AuditContext]):
+    ctx = runtime.context
+    return {"decision": ArbiterAgent().verify_change(
+        state["record"], state["decision"], ctx.spec, ctx.provider
+    )}
+
+
+def next_step(state: RecordState, runtime: Runtime[AuditContext]):
+    if state["decision"]["action"] == "change" and runtime.context.arbitration == "verify_changes":
+        return "verify_change"
     return "recheck" if state["decision"]["action"] == "recheck" else END
 
 
@@ -76,13 +85,15 @@ def build_record_graph():
     graph.add_node("semantic_check", semantic_check)
     graph.add_node("consistency_check", consistency_check)
     graph.add_node("arbitrate", arbitrate)
+    graph.add_node("verify_change", verify_change)
+    graph.add_edge("verify_change", END)
     graph.add_node("recheck", semantic_check)
     graph.add_edge(START, "semantic_check")
     graph.add_edge("semantic_check", "consistency_check")
     graph.add_node("keep_existing", keep_existing)
     graph.add_conditional_edges("consistency_check", arbitration_step, ["arbitrate", "keep_existing"])
     graph.add_edge("keep_existing", END)
-    graph.add_conditional_edges("arbitrate", next_step, ["recheck", END])
+    graph.add_conditional_edges("arbitrate", next_step, ["recheck", "verify_change", END])
     graph.add_edge("recheck", "arbitrate")
     return graph.compile()
 

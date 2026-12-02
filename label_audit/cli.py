@@ -20,7 +20,7 @@ def main():
     audit.add_argument("--out", type=Path, default=root / "runtime/latest")
     audit.add_argument("--mode", choices=["demo", "llm"], default="demo")
     audit.add_argument("--budget", type=int, default=20)
-    audit.add_argument("--arbitration", choices=["full", "selective"], default="full")
+    audit.add_argument("--arbitration", choices=["full", "selective", "verify_changes"], default="full")
     audit.add_argument("--queue-goal", choices=QUEUE_GOALS, default="errors")
     audit.add_argument("--limit", type=int)
     audit.add_argument("--max-calls", type=int)

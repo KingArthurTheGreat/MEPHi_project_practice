@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 let csv = '', run = null, taxonomy = null, selected = null;
 const actionNames = {change:'Предложено изменение', review:'Нужен разбор', keep:'Оставить метку'};
-const agentNames = {keep_existing:'Сохранение метки без арбитра',instruction:'Инструкция · Илья', semantic:'Смысл · Артем', consistency:'Согласованность · Роман', arbiter:'Арбитр · Артур', queue:'Очередь · Максим'};
+const agentNames = {verify_change:"Проверка оснований смены метки",keep_existing:'Сохранение метки без арбитра',instruction:'Инструкция · Илья', semantic:'Смысл · Артем', consistency:'Согласованность · Роман', arbiter:'Арбитр · Артур', queue:'Очередь · Максим'};
 function node(tag, text, cls) {const el=document.createElement(tag); if(text!==undefined)el.textContent=text; if(cls)el.className=cls; return el;}
 function labelName(id){return taxonomy?.classes.find(c=>c.id===id)?.name || id || 'Нужен человек';}
 function fail(err){$('error').textContent=err.message || String(err);$('error').hidden=false;}

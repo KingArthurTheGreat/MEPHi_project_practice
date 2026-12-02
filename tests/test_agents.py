@@ -57,6 +57,23 @@ class AgentTests(unittest.TestCase):
                 self.assertEqual("arbiter" in [role for role, _ in provider.calls], not skip)
                 self.assertEqual(any(e["agent"] == "keep_existing" for e in run["trace"]), skip)
 
+    def test_change_verification_requires_both_literal_sources(self):
+        record = Record("a", "Не могу войти", "delivery")
+        original = {"action": "change", "proposed_label": "account", "reason": "Вход", "confidence": .9}
+        definition = next(c["definition"] for c in self.spec["classes"] if c["id"] == "account")
+        for quote, rule, verdict, expected in [
+            ("войти", definition, "confirm", "change"),
+            ("выйти", definition, "confirm", "review"),
+            ("войти", "Несуществующее правило", "confirm", "review"),
+            ("войти", definition, "review", "review"),
+        ]:
+            with self.subTest(quote=quote, rule=rule, verdict=verdict):
+                answer = {"evidence": quote, "rule": rule, "reason": "Речь о входе", "verdict": verdict}
+                provider = ScriptedProvider({"verify_change": answer})
+                result = ArbiterAgent().verify_change(record, original, self.spec, provider)
+                self.assertEqual(result["action"], expected)
+                self.assertEqual(result["proposed_label"], "account" if expected == "change" else None)
+
     def test_instruction_preserves_definitions_and_version(self):
         original = copy.deepcopy(self.taxonomy)
         result = InstructionAgent().run(self.taxonomy, self.demo)
