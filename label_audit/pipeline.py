@@ -38,7 +38,13 @@ def inspect_record(record, spec, provider, index, trace, arbitration="full"):
     return finding
 
 
-def run_audit(records, taxonomy, provider, budget=20, queue_goal="errors", arbitration="full"):
+def inspect_with_trace(record, spec, provider, index, arbitration):
+    events = []
+    finding = inspect_record(record, spec, provider, index, events, arbitration)
+    return finding, events
+
+
+def run_audit(records, taxonomy, provider, budget=20, queue_goal="errors", arbitration="full", checkpoint=None):
     if arbitration not in ("full", "selective", "verify_changes"):
         raise ValueError("Неизвестный режим арбитража.")
     if arbitration == "verify_changes" and provider.mode != "llm":
@@ -47,17 +53,30 @@ def run_audit(records, taxonomy, provider, budget=20, queue_goal="errors", arbit
     if not records:
         raise ValueError("Нельзя проверить пустой набор.")
     started = time.perf_counter()
-    spec = InstructionAgent().run(taxonomy, provider)
+    def execute(key, function, *args):
+        if checkpoint is None:
+            return function(*args)
+        return checkpoint.step(key, function, *args)
+
+    created_at = execute("created_at", utc_now)
+    spec = execute("instruction", InstructionAgent().run, taxonomy, provider)
     trace = [{"agent": "instruction", "result": spec}]
     index = NeighborIndex(records)
-    findings = [inspect_record(r, spec, provider, index, trace, arbitration) for r in records]
-    queue = QueueAgent().run(findings, provider, budget=budget, goal=queue_goal)
+    findings = []
+    for record in records:
+        finding, events = execute("record/" + record.id, inspect_with_trace,
+                                  record, spec, provider, index, arbitration)
+        findings.append(finding)
+        trace.extend(events)
+    queue = execute("queue", lambda: QueueAgent().run(findings, provider, budget=budget, goal=queue_goal))
+    usage, elapsed = (checkpoint.totals() if checkpoint else
+                      (provider.usage(), round(time.perf_counter() - started, 6)))
     trace.append({"agent": "queue", "result": queue})
-    return {"arbitration": arbitration, "schema_version": 1, "created_at": utc_now(), "mode": provider.mode,
+    return {"arbitration": arbitration, "schema_version": 1, "created_at": created_at, "mode": provider.mode,
             "data_sha256": records_hash(records), "taxonomy": taxonomy, "spec": spec,
             "input_records": [asdict(r) for r in records], "findings": findings, "queue": queue,
             "feedback": [], "feedback_usage": [], "trace": trace,
-            "usage": provider.usage(), "elapsed_seconds": round(time.perf_counter() - started, 6),
+            "usage": usage, "elapsed_seconds": elapsed,
             "disclosure": "Автономное демо: эвристики, не LLM." if provider.mode == "demo" else "Живой API; оценки confidence не откалиброваны."}
 
 

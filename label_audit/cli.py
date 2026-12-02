@@ -3,11 +3,12 @@ import json
 from pathlib import Path
 
 from .agents.queue import QUEUE_GOALS
+from .checkpoint import open_checkpoint
 from .config import load_env
 from .evaluation import evaluate_project
-from .models import load_taxonomy, parse_csv
+from .models import load_taxonomy, parse_csv, records_hash
 from .pipeline import apply_feedback, run_audit, save_run
-from .provider import DemoProvider, OpenAICompatibleProvider
+from .provider import PROMPTS, DemoProvider, OpenAICompatibleProvider
 
 
 def main():
@@ -22,6 +23,7 @@ def main():
     audit.add_argument("--budget", type=int, default=20)
     audit.add_argument("--arbitration", choices=["full", "selective", "verify_changes"], default="full")
     audit.add_argument("--queue-goal", choices=QUEUE_GOALS, default="errors")
+    audit.add_argument("--resume", action="store_true", help="Сохранять прогресс и продолжать из --out")
     audit.add_argument("--limit", type=int)
     audit.add_argument("--max-calls", type=int)
     evaluate = sub.add_parser("evaluate", help="Воспроизвести метрики")
@@ -51,8 +53,23 @@ def main():
                     raise ValueError("limit должен быть положительным.")
                 records = records[:args.limit]
             provider = DemoProvider() if args.mode == "demo" else OpenAICompatibleProvider(root / "runtime/cache", args.max_calls)
-            result = run_audit(records, taxonomy, provider, args.budget, args.queue_goal, args.arbitration)
-            save_run(result, args.out)
+            options = (records, taxonomy, provider, args.budget, args.queue_goal, args.arbitration)
+            if args.resume:
+                signature = {"version": 1, "data": records_hash(records), "taxonomy": taxonomy,
+                             "mode": provider.mode, "model": provider.model, "budget": args.budget,
+                             "queue": args.queue_goal, "arbitration": args.arbitration, "prompts": PROMPTS,
+                             "provider_settings": {key: getattr(provider, key, None) for key in
+                                ("base_url", "max_tokens", "reasoning_effort", "token_parameter")}}
+                with open_checkpoint(args.out, signature, provider) as checkpoint:
+                    result = run_audit(*options, checkpoint=checkpoint)
+                    checkpoint.step("export", save_run, result, args.out)
+                    # A completed run can already contain subsequent human feedback.
+                    result = json.loads((args.out / "report.json").read_text(encoding="utf-8"))
+            else:
+                if (args.out / "audit.sqlite3").exists():
+                    raise ValueError("В папке есть контрольная точка. Используйте --resume или другую --out.")
+                result = run_audit(*options)
+                save_run(result, args.out)
             print(json.dumps({"output": str(args.out.resolve()), "rows": len(records), "queued": len(result["queue"]["selected_ids"]), "usage": result["usage"]}, ensure_ascii=False, indent=2))
         elif args.command == "evaluate":
             result = evaluate_project(root, args.out, args.mode, args.split, args.k, args.max_calls)
