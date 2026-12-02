@@ -87,7 +87,8 @@ def make_server(root: Path, port=8765):
                         if isinstance(budget, bool) or not isinstance(budget, int) or not 1 <= budget <= 500:
                             raise ValueError("Бюджет должен быть от 1 до 500.")
                         provider = DemoProvider() if mode == "demo" else OpenAICompatibleProvider(root / "runtime/cache")
-                        result = run_audit(records, taxonomy, provider, budget, payload.get("queue_goal", "errors"))
+                        result = run_audit(records, taxonomy, provider, budget, payload.get("queue_goal", "errors"),
+                                           payload.get("arbitration", "full"))
                         run_dir = root / "runtime/runs" / uuid.uuid4().hex[:12]
                         save_run(result, run_dir)
                         state.update(run=result, path=run_dir)

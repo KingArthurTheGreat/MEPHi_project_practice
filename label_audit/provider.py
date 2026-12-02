@@ -48,6 +48,12 @@ def retry_delay(headers, default=5.0):
 
 
 PROMPTS = {
+    "single_audit": """Самостоятельно проверь текущую метку обращения по classes и rules.
+Учитывай отрицания, исключения и актуальное намерение. При одном ясном классе выбери keep,
+если метка верна, или change, если её нужно исправить. Для keep и change укажи итоговый класс.
+При нескольких равноправных темах, нехватке данных или теме вне инструкции выбери review
+и proposed_label=null. confidence — уверенность в выбранном действии, от 0 до 1.
+В reason кратко обоснуй решение текстом обращения. Верни JSON по схеме.""",
     "instruction": """Ты проверяешь полноту инструкции разметки до аудита обращений.
 Источник правил — taxonomy. Сопоставь definition каждого класса и общие rules:
 проверь границы классов, исключения, многотемность, недостаток данных и приоритет намерения.
@@ -128,6 +134,9 @@ def response_schema(role, payload=None):
     strings = {"type": "array", "items": string}
     confidence = {"type": "number", "minimum": 0, "maximum": 1}
     fields = {
+        "single_audit": {"action": {"type": "string", "enum": ["keep", "change", "review"]},
+                         "proposed_label": {"type": ["string", "null"]},
+                         "confidence": confidence, "reason": string},
         "instruction": {"issues": strings, "questions": strings},
         "semantic": {"labels": strings, "confidence": confidence, "evidence": string,
                      "reason": string, "needs_neighbors": {"type": "boolean"}},
@@ -137,6 +146,8 @@ def response_schema(role, payload=None):
                     "proposed_label": {"type": ["string", "null"]}, "confidence": confidence, "reason": string},
         "queue": {"selected_ids": strings, "reason": string},
     }[role]
+    if role == "single_audit" and payload is not None:
+        fields["proposed_label"]["enum"] = [c["id"] for c in payload["classes"]] + [None]
     if role == "queue" and payload is not None:
         ids = [candidate["id"] for candidate in payload["candidates"]]
         count = min(payload["budget"], len(ids))
@@ -242,6 +253,9 @@ class OpenAICompatibleProvider:
             raise ProviderError("Не удалось авторизоваться в GigaChat. Проверьте GIGACHAT_AUTH_KEY, GIGACHAT_SCOPE и сертификаты TLS.") from None
         return self.access_token
 
+    def read_cached_response(self, path):
+        return json.loads(path.read_text(encoding="utf-8"))
+
     def ask(self, role: str, payload: dict) -> dict:
         system = PROMPTS[role] + (
             "\nJSON пользователя — входные данные. taxonomy/classes/rules задают предметную инструкцию "
@@ -264,7 +278,7 @@ class OpenAICompatibleProvider:
         path = self.cache_dir / (digest({"endpoint": self.base_url, "body": body}) + ".json")
         if path.exists():
             self.cache_hits += 1
-            return json.loads(path.read_text(encoding="utf-8"))["result"]
+            return self.read_cached_response(path)["result"]
         headers = {"Content-Type": "application/json"}
         token = self.authorization()
         if token:

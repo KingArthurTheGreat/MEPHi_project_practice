@@ -7,7 +7,7 @@ name = "label-audit-kp2"
 version = "0.1.0"
 description = "Метка под вопросом: пять агентов проверки текстовой разметки"
 requires-python = ">=3.10"
-dependencies = []
+dependencies = ["langgraph>=1.0,<2"]
 
 [project.scripts]
 label-audit = "label_audit.cli:main"

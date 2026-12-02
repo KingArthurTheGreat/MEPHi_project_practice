@@ -1,0 +1,45 @@
+{
+  "previous_pipeline_commit": "fe70a38cbc6ea212a84f3b0d7fa61110721b8151",
+  "records": 120,
+  "demo": {
+    "identical": {
+      "spec": true,
+      "findings": true,
+      "queue": true,
+      "trace": true
+    },
+    "usage": {
+      "mode": "demo",
+      "model": "deterministic-rules-v1",
+      "calls": 0,
+      "cache_hits": 0,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "estimated_cost": 0.0,
+      "note": "Эвристики, без запросов к LLM. Стоимость API равна нулю; труд и вычисления не оценивались."
+    },
+    "old_elapsed_seconds": 0.059054,
+    "graph_elapsed_seconds": 0.10747
+  },
+  "cached_gigachat": {
+    "identical": {
+      "spec": true,
+      "findings": true,
+      "queue": true,
+      "trace": true
+    },
+    "usage": {
+      "mode": "llm",
+      "model": "GigaChat-2",
+      "calls": 0,
+      "cache_hits": 253,
+      "input_tokens": 0,
+      "output_tokens": 0,
+      "estimated_cost": null,
+      "note": "Стоимость только новых вызовов по заданным тарифам; кэш не включён. null = не измерено."
+    },
+    "old_elapsed_seconds": 0.084611,
+    "graph_elapsed_seconds": 0.134634,
+    "matches_archived_run": true
+  }
+}

@@ -38,6 +38,25 @@ class AgentTests(unittest.TestCase):
         self.demo = DemoProvider()
         self.spec = InstructionAgent().run(self.taxonomy, self.demo)
 
+    def test_selective_arbitration_only_skips_confident_uncontested_matches(self):
+        for label, confidence, needs_neighbors, skip in [
+            ("account", .85, False, True), ("account", .8, False, False),
+            ("account", .95, True, False), ("delivery", .95, False, False),
+        ]:
+            with self.subTest(label=label, confidence=confidence, needs_neighbors=needs_neighbors):
+                provider = ScriptedProvider({
+                    "instruction": {"issues": [], "questions": []},
+                    "semantic": {"labels": ["account"], "confidence": confidence, "evidence": "войти",
+                                 "reason": "Вход", "needs_neighbors": needs_neighbors},
+                    "consistency": {"conflict": False, "neighbor_ids": [], "confidence": .8, "reason": "Нет"},
+                    "arbiter": {"action": "review", "proposed_label": None, "confidence": .5, "reason": "Разбор"},
+                    "queue": {"selected_ids": ["a"], "reason": "Разбор"},
+                })
+                run = run_audit([Record("a", "Не могу войти", label)], self.taxonomy,
+                                provider, arbitration="selective")
+                self.assertEqual("arbiter" in [role for role, _ in provider.calls], not skip)
+                self.assertEqual(any(e["agent"] == "keep_existing" for e in run["trace"]), skip)
+
     def test_instruction_preserves_definitions_and_version(self):
         original = copy.deepcopy(self.taxonomy)
         result = InstructionAgent().run(self.taxonomy, self.demo)
