@@ -32,6 +32,6 @@ $('filter').onchange=()=>{selected=null;if(run)render();};
 $('demo').onclick=()=>demo().catch(fail);
 $('csv-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>2_000_000){fail(Error('Файл больше 2 МБ.'));return;}csv=await f.text();$('file-name').textContent=f.name;$('error').hidden=true;};
 $('mode').onchange=()=>{$('disclosure').textContent=$('mode').value==='demo'?'Демо использует эвристики и синтетические обращения. Результаты не измеряют качество LLM.':'При запуске тексты будут отправлены в настроенный LLM API. Адрес и модель задаются через переменные окружения сервера.';};
-$('run').onclick=async()=>{$('error').hidden=true;busy(true,$('mode').value==='llm'?'Модель проверяет обращения. Это может занять несколько минут…':'Пять агентов проверяют обращения…');try{run=await request('/api/audit',{csv,mode:$('mode').value,budget:Number($('budget').value)});selected=null;render();}catch(e){fail(e);}finally{busy(false);}};
+$('run').onclick=async()=>{$('error').hidden=true;busy(true,$('mode').value==='llm'?'Модель проверяет обращения. Это может занять несколько минут…':'Пять агентов проверяют обращения…');try{run=await request('/api/audit',{csv,mode:$('mode').value,queue_goal:$('queue-goal').value,budget:Number($('budget').value)});selected=null;render();}catch(e){fail(e);}finally{busy(false);}};
 (async()=>{taxonomy=(await request('/api/info')).taxonomy;await demo();const previous=await request('/api/state');if(previous.findings){run=previous;render();}})().catch(fail);
 

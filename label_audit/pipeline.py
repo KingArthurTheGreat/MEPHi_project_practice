@@ -11,7 +11,7 @@ from pathlib import Path
 from .agents.arbiter import ArbiterAgent
 from .agents.consistency import ConsistencyAgent
 from .agents.instruction import InstructionAgent
-from .agents.queue import QueueAgent
+from .agents.queue import QueueAgent, validate_queue_goal
 from .agents.semantic import SemanticAgent
 from .models import Record, records_hash, write_json
 from .retrieval import NeighborIndex
@@ -37,7 +37,8 @@ def inspect_record(record, spec, provider, index, trace):
     return {**asdict(record), "semantic": semantic, "consistency": consistency, "decision": decision}
 
 
-def run_audit(records, taxonomy, provider, budget=20):
+def run_audit(records, taxonomy, provider, budget=20, queue_goal="errors"):
+    validate_queue_goal(queue_goal)
     if not records:
         raise ValueError("Нельзя проверить пустой набор.")
     started = time.perf_counter()
@@ -45,7 +46,7 @@ def run_audit(records, taxonomy, provider, budget=20):
     trace = [{"agent": "instruction", "result": spec}]
     index = NeighborIndex(records)
     findings = [inspect_record(r, spec, provider, index, trace) for r in records]
-    queue = QueueAgent().run(findings, provider, budget=budget)
+    queue = QueueAgent().run(findings, provider, budget=budget, goal=queue_goal)
     trace.append({"agent": "queue", "result": queue})
     return {"schema_version": 1, "created_at": utc_now(), "mode": provider.mode,
             "data_sha256": records_hash(records), "taxonomy": taxonomy, "spec": spec,
@@ -111,6 +112,7 @@ def apply_feedback(result, record_id, label, provider):
                                       "reason": "Метка подтверждена человеком; это не оценка уверенности модели."}
     updated["findings"] = [by_id[x["id"]] for x in updated["findings"]]
     updated["queue"] = queue_agent.run(updated["findings"], provider, budget=result["queue"]["budget"],
+                                        goal=result["queue"].get("goal", "coverage"),
                                         reviewed_ids=list(latest), related_ids=targets)
     updated["trace"].extend([{"agent": "queue", "tool": "feedback", "result": event},
                               {"agent": "queue", "result": updated["queue"]}])

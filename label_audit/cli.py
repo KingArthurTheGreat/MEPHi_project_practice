@@ -2,6 +2,7 @@ import argparse
 import json
 from pathlib import Path
 
+from .agents.queue import QUEUE_GOALS
 from .config import load_env
 from .evaluation import evaluate_project
 from .models import load_taxonomy, parse_csv
@@ -19,6 +20,7 @@ def main():
     audit.add_argument("--out", type=Path, default=root / "runtime/latest")
     audit.add_argument("--mode", choices=["demo", "llm"], default="demo")
     audit.add_argument("--budget", type=int, default=20)
+    audit.add_argument("--queue-goal", choices=QUEUE_GOALS, default="errors")
     audit.add_argument("--limit", type=int)
     audit.add_argument("--max-calls", type=int)
     evaluate = sub.add_parser("evaluate", help="Воспроизвести метрики")
@@ -48,7 +50,7 @@ def main():
                     raise ValueError("limit должен быть положительным.")
                 records = records[:args.limit]
             provider = DemoProvider() if args.mode == "demo" else OpenAICompatibleProvider(root / "runtime/cache", args.max_calls)
-            result = run_audit(records, taxonomy, provider, args.budget)
+            result = run_audit(records, taxonomy, provider, args.budget, args.queue_goal)
             save_run(result, args.out)
             print(json.dumps({"output": str(args.out.resolve()), "rows": len(records), "queued": len(result["queue"]["selected_ids"]), "usage": result["usage"]}, ensure_ascii=False, indent=2))
         elif args.command == "evaluate":
