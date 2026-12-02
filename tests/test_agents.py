@@ -38,6 +38,42 @@ class AgentTests(unittest.TestCase):
         self.demo = DemoProvider()
         self.spec = InstructionAgent().run(self.taxonomy, self.demo)
 
+    def test_selective_arbitration_only_skips_confident_uncontested_matches(self):
+        for label, confidence, needs_neighbors, skip in [
+            ("account", .85, False, True), ("account", .8, False, False),
+            ("account", .95, True, False), ("delivery", .95, False, False),
+        ]:
+            with self.subTest(label=label, confidence=confidence, needs_neighbors=needs_neighbors):
+                provider = ScriptedProvider({
+                    "instruction": {"issues": [], "questions": []},
+                    "semantic": {"labels": ["account"], "confidence": confidence, "evidence": "войти",
+                                 "reason": "Вход", "needs_neighbors": needs_neighbors},
+                    "consistency": {"conflict": False, "neighbor_ids": [], "confidence": .8, "reason": "Нет"},
+                    "arbiter": {"action": "review", "proposed_label": None, "confidence": .5, "reason": "Разбор"},
+                    "queue": {"selected_ids": ["a"], "reason": "Разбор"},
+                })
+                run = run_audit([Record("a", "Не могу войти", label)], self.taxonomy,
+                                provider, arbitration="selective")
+                self.assertEqual("arbiter" in [role for role, _ in provider.calls], not skip)
+                self.assertEqual(any(e["agent"] == "keep_existing" for e in run["trace"]), skip)
+
+    def test_change_verification_requires_both_literal_sources(self):
+        record = Record("a", "Не могу войти", "delivery")
+        original = {"action": "change", "proposed_label": "account", "reason": "Вход", "confidence": .9}
+        definition = next(c["definition"] for c in self.spec["classes"] if c["id"] == "account")
+        for quote, rule, verdict, expected in [
+            ("войти", definition, "confirm", "change"),
+            ("выйти", definition, "confirm", "review"),
+            ("войти", "Несуществующее правило", "confirm", "review"),
+            ("войти", definition, "review", "review"),
+        ]:
+            with self.subTest(quote=quote, rule=rule, verdict=verdict):
+                answer = {"evidence": quote, "rule": rule, "reason": "Речь о входе", "verdict": verdict}
+                provider = ScriptedProvider({"verify_change": answer})
+                result = ArbiterAgent().verify_change(record, original, self.spec, provider)
+                self.assertEqual(result["action"], expected)
+                self.assertEqual(result["proposed_label"], "account" if expected == "change" else None)
+
     def test_instruction_preserves_definitions_and_version(self):
         original = copy.deepcopy(self.taxonomy)
         result = InstructionAgent().run(self.taxonomy, self.demo)
@@ -158,6 +194,20 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(queue["selected_ids"]), 1)
         self.assertTrue(set(queue["selected_ids"]).isdisjoint({"0", "1"}))
 
+    def test_queue_goals_prioritize_different_cases_without_provider_calls(self):
+        findings = [{"id": rid, "decision": {"action": action, "confidence": confidence}}
+                    for rid, action, confidence in [
+                        ("c", "change", .8), ("a", "change", .9), ("b", "review", .4),
+                        ("d", "review", .2), ("e", "keep", 1)]]
+        for goal, order in [("errors", ["a", "c", "d", "e"]),
+                            ("ambiguous", ["d", "a", "c", "e"])]:
+            with self.subTest(goal=goal):
+                result = QueueAgent().run(findings, None, budget=2, reviewed_ids=["b"],
+                                          related_ids=["e"], goal=goal)
+                self.assertEqual(result["selected_ids"], order[:2])
+                self.assertEqual(result["remaining_ids"], order[2:])
+                self.assertEqual(result["goal"], goal)
+
     def test_queue_replaces_hallucinated_ids_with_local_selection(self):
         result = run_audit([Record("a", "Не могу войти", "delivery")], self.taxonomy, self.demo)
         p = ScriptedProvider({"queue": {"selected_ids": ["invented"], "reason": "x"}})
@@ -227,6 +277,7 @@ class AgentTests(unittest.TestCase):
         updated = apply_feedback(result, "a", "account", DemoProvider())
         self.assertEqual(result, before)
         self.assertEqual(updated["input_records"][0]["label"], "delivery")
+        self.assertEqual(updated["queue"]["goal"], "errors")
         self.assertIn("b", updated["feedback"][-1]["recheck_ids"])
         self.assertNotIn("a", updated["queue"]["selected_ids"])
         self.assertEqual(next(x for x in updated["findings"] if x["id"] == "b")["decision"]["action"], "keep")

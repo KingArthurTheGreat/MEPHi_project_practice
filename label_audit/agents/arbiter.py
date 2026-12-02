@@ -48,3 +48,25 @@ class ArbiterAgent:
             result["proposed_label"] = None
         return result
 
+
+    def verify_change(self, record, decision, spec, provider):
+        classes = {c["id"]: c for c in spec["classes"]}
+        current = classes[record.label]
+        proposed = classes[decision["proposed_label"]]
+        answer = provider.ask("verify_change", {"text": record.text, "current": current,
+                              "proposed": proposed, "rules": spec["rules"]})
+        evidence = answer.get("evidence")
+        rule = answer.get("rule")
+        reason = answer.get("reason")
+        sources = [current["definition"], proposed["definition"], *spec["rules"]]
+        grounded = (isinstance(evidence, str) and bool(evidence.strip()) and evidence in record.text
+                    and isinstance(rule, str) and bool(rule.strip()) and any(rule in s for s in sources)
+                    and isinstance(reason, str) and bool(reason.strip()))
+        if grounded:
+            explanation = f"«{evidence}» — {reason} Основание в инструкции: «{rule}»."
+        else:
+            explanation = "Основание смены метки не прошло проверку цитат. Требуется ручной разбор."
+        checked = {**decision, "reason": explanation}
+        if answer.get("verdict") != "confirm" or not grounded:
+            checked.update(action="review", proposed_label=None, confidence=0.0)
+        return checked

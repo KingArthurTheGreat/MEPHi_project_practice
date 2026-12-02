@@ -1,6 +1,14 @@
 from ..provider import InvalidModelResponse
 
 
+QUEUE_GOALS = ("errors", "ambiguous", "coverage")
+
+
+def validate_queue_goal(goal):
+    if goal not in QUEUE_GOALS:
+        raise ValueError("Неизвестная цель очереди.")
+
+
 class QueueAgent:
     """Owner proposal: Курилов Максим. Tool: budgeted selection and feedback routing."""
     name = "queue"
@@ -11,12 +19,30 @@ class QueueAgent:
         base = {"change": 3.0, "review": 2.0, "keep": 0.0}[decision["action"]]
         return base + 0.4 * float(finding["consistency"]["conflict"]) + 0.3 * decision["confidence"]
 
-    def run(self, findings, provider, budget=20, reviewed_ids=None, related_ids=None):
+    def run(self, findings, provider, budget=20, reviewed_ids=None, related_ids=None, goal="coverage"):
         if not isinstance(budget, int) or not 1 <= budget <= 500:
             raise ValueError("Бюджет проверки должен быть от 1 до 500.")
+        validate_queue_goal(goal)
         reviewed = set(reviewed_ids or [])
         related = set(related_ids or [])
         candidates = [x for x in findings if x["id"] not in reviewed and (x["decision"]["action"] != "keep" or x["id"] in related)]
+        if goal != "coverage":
+            priorities = ("change", "review", "keep") if goal == "errors" else ("review", "change", "keep")
+
+            def priority(item):
+                decision = item["decision"]
+                confidence = decision["confidence"]
+                if goal == "ambiguous" and decision["action"] == "review":
+                    confidence = -confidence
+                return priorities.index(decision["action"]), -confidence, item["id"] not in related, item["id"]
+
+            ordered = [item["id"] for item in sorted(candidates, key=priority)]
+            reason = ("Сначала предложения исправить метку, начиная с наиболее уверенных."
+                      if goal == "errors" else
+                      "Сначала спорные обращения, начиная с наименьшей уверенности в итоговой метке.")
+            return {"goal": goal, "selected_ids": ordered[:budget], "remaining_ids": ordered[budget:],
+                    "budget": budget, "candidate_count": len(ordered), "reason": reason,
+                    "related_ids": sorted(related - reviewed)}
         ranked = sorted(candidates, key=lambda x: (-(self.score(x) + (1 if x["id"] in related else 0)), x["id"]))
 
         def local_selection():

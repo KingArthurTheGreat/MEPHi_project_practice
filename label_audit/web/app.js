@@ -1,7 +1,7 @@
 const $ = (id) => document.getElementById(id);
 let csv = '', run = null, taxonomy = null, selected = null;
 const actionNames = {change:'Предложено изменение', review:'Нужен разбор', keep:'Оставить метку'};
-const agentNames = {instruction:'Инструкция · Илья', semantic:'Смысл · Артем', consistency:'Согласованность · Роман', arbiter:'Арбитр · Артур', queue:'Очередь · Максим'};
+const agentNames = {verify_change:"Проверка оснований смены метки",keep_existing:'Сохранение метки без арбитра',instruction:'Инструкция · Илья', semantic:'Смысл · Артем', consistency:'Согласованность · Роман', arbiter:'Арбитр · Артур', queue:'Очередь · Максим'};
 function node(tag, text, cls) {const el=document.createElement(tag); if(text!==undefined)el.textContent=text; if(cls)el.className=cls; return el;}
 function labelName(id){return taxonomy?.classes.find(c=>c.id===id)?.name || id || 'Нужен человек';}
 function fail(err){$('error').textContent=err.message || String(err);$('error').hidden=false;}
@@ -22,7 +22,7 @@ function renderDetail(f){
  const d=$('detail');d.replaceChildren();if(!f){d.append(node('p','Очередь завершена. Можно открыть все обращения или загрузить следующий набор.'));return;}
  d.append(node('p','ОБРАЩЕНИЕ / '+f.id,'eyebrow'),node('blockquote',f.text));
  const pair=node('div',undefined,'label-pair');[['Текущая метка',labelName(f.label)],['Рекомендация',f.decision.action==='change'?labelName(f.decision.proposed_label):actionNames[f.decision.action]]].forEach(([key,value])=>{const col=node('div');col.append(node('span',key),node('strong',value));pair.append(col);});d.append(pair);
- d.append(node('h3','Решение арбитра'),node('p',f.decision.reason),node('h3','Основание в тексте'),node('p',f.semantic.evidence,'evidence'),node('p',f.semantic.reason,'muted'));
+ d.append(node('h3','Решение по обращению'),node('p',f.decision.reason),node('h3','Основание в тексте'),node('p',f.semantic.evidence,'evidence'),node('p',f.semantic.reason,'muted'));
  d.append(node('h3','Похожие обращения'));
  f.consistency.neighbors.slice(0,2).forEach(n=>{const el=node('div',n.text,'neighbor');el.append(node('small',`${labelName(n.label)} · сходство текстов ${(n.similarity*100).toFixed(0)}% · ${n.id}`));d.append(el);});
  const form=node('div',undefined,'decision-form');const label=node('label','Подтвердите итоговую метку');label.htmlFor='human-label';const select=node('select');select.id='human-label';taxonomy.classes.forEach(c=>{const o=node('option',c.name);o.value=c.id;select.append(o);});select.value=f.decision.proposed_label||f.label;const btn=node('button','Подтвердить','primary');const actions=node('div',undefined,'actions');actions.append(select,btn);form.append(label,actions,node('p','Решение попадёт в журнал. Агент очереди перепроверит связанные обращения.','muted'));if(f.human_label)form.append(node('p','Ранее подтверждено: '+labelName(f.human_label),'saved'));
@@ -32,6 +32,6 @@ $('filter').onchange=()=>{selected=null;if(run)render();};
 $('demo').onclick=()=>demo().catch(fail);
 $('csv-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;if(f.size>2_000_000){fail(Error('Файл больше 2 МБ.'));return;}csv=await f.text();$('file-name').textContent=f.name;$('error').hidden=true;};
 $('mode').onchange=()=>{$('disclosure').textContent=$('mode').value==='demo'?'Демо использует эвристики и синтетические обращения. Результаты не измеряют качество LLM.':'При запуске тексты будут отправлены в настроенный LLM API. Адрес и модель задаются через переменные окружения сервера.';};
-$('run').onclick=async()=>{$('error').hidden=true;busy(true,$('mode').value==='llm'?'Модель проверяет обращения. Это может занять несколько минут…':'Пять агентов проверяют обращения…');try{run=await request('/api/audit',{csv,mode:$('mode').value,budget:Number($('budget').value)});selected=null;render();}catch(e){fail(e);}finally{busy(false);}};
+$('run').onclick=async()=>{$('error').hidden=true;busy(true,$('mode').value==='llm'?'Модель проверяет обращения. Это может занять несколько минут…':'Пять агентов проверяют обращения…');try{run=await request('/api/audit',{csv,mode:$('mode').value,arbitration:$('arbitration').value,queue_goal:$('queue-goal').value,budget:Number($('budget').value)});selected=null;render();}catch(e){fail(e);}finally{busy(false);}};
 (async()=>{taxonomy=(await request('/api/info')).taxonomy;await demo();const previous=await request('/api/state');if(previous.findings){run=previous;render();}})().catch(fail);
 
