@@ -1,6 +1,7 @@
 import unicodedata
 
 from ..models import probability
+from .shop_demo import contextual_hits
 
 
 _OUTER_QUOTES = "'\"«»“”„‟"
@@ -66,6 +67,7 @@ class SemanticAgent:
         else:
             normalized = record.text.lower().replace("ё", "е")
             hits = {c["id"]: [word for word in c.get("keywords", []) if word in normalized] for c in spec["classes"]}
+            hits = contextual_hits(normalized, spec, hits)
             labels = [label for label, words in hits.items() if words]
             result = {"labels": labels, "confidence": 0.82 if len(labels) == 1 else 0.35,
                       "evidence": record.text,
@@ -73,16 +75,26 @@ class SemanticAgent:
                       "needs_neighbors": len(labels) != 1}
         if not isinstance(result, dict):
             return human_review(record, "Модель вернула ответ не в формате объекта")
+        result = result.copy()
         valid = {c["id"] for c in spec["classes"]}
         labels = result.get("labels")
         if not isinstance(labels, list) or not all(isinstance(x, str) and x in valid for x in labels) or len(labels) != len(set(labels)):
             return human_review(record, "Модель вернула неизвестные или повторные классы")
         try:
             result["confidence"] = probability(result.get("confidence"))
-        except ValueError:
+        except (ValueError, OverflowError):
             return human_review(record, "Модель вернула некорректную уверенность")
         if not isinstance(result.get("reason"), str) or not isinstance(result.get("needs_neighbors"), bool):
             return human_review(record, "Модель нарушила контракт ответа")
+        if not result["reason"].strip():
+            return human_review(record, "Модель не объяснила выбор класса")
+        # Confidence refers to a unique class, even if a provider ignores the prompt.
+        if not labels:
+            result["confidence"] = 0.0
+        elif len(labels) > 1:
+            result["confidence"] = min(result["confidence"], 0.6)
+        if result["confidence"] < 0.65:
+            result["needs_neighbors"] = True
         evidence = result.get("evidence")
         quoted_source = source_quote(record.text, evidence) if isinstance(evidence, str) and evidence.strip() else None
         if quoted_source is None:
