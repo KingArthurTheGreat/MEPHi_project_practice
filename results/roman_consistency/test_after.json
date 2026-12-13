@@ -1,0 +1,69 @@
+{
+  "split": "test",
+  "calls": 0,
+  "errors": {},
+  "n": 48,
+  "valid": 48,
+  "TP": 12,
+  "TN": 32,
+  "FP": 0,
+  "FN": 4,
+  "above_threshold": 46,
+  "accuracy": 0.916667,
+  "precision": 1.0,
+  "recall": 0.75,
+  "f1": 0.857143,
+  "specificity": 1.0,
+  "fpr": 0.0,
+  "fnr": 0.25,
+  "ids": {
+    "correct": 12,
+    "predicted": 12,
+    "expected": 16,
+    "precision": 1.0,
+    "recall": 0.75,
+    "exact": 0.916667
+  },
+  "mistakes": {
+    "12e9d0585a": [
+      [
+        "3a026efea4"
+      ],
+      []
+    ],
+    "7aa0fff71f": [
+      [
+        "a1325888a4"
+      ],
+      []
+    ],
+    "3a026efea4": [
+      [
+        "12e9d0585a"
+      ],
+      []
+    ],
+    "a1325888a4": [
+      [
+        "7aa0fff71f"
+      ],
+      []
+    ]
+  },
+  "relevant": 40,
+  "mrr": 0.961905,
+  "threshold": 0.25,
+  "coverage": 0.85,
+  "search_ms": 0.039704,
+  "seconds": 0.003142,
+  "R1": 0.95,
+  "R2": 0.95,
+  "R4": 0.975,
+  "R6": 0.975,
+  "R8": 1.0,
+  "P1": 0.791667,
+  "P2": 0.395833,
+  "P4": 0.203125,
+  "P6": 0.135417,
+  "P8": 0.104167
+}
