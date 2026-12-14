@@ -44,20 +44,50 @@ class QueueAgent:
                     "budget": budget, "candidate_count": len(ordered), "reason": reason,
                     "related_ids": sorted(related - reviewed)}
         ranked = sorted(candidates, key=lambda x: (-(self.score(x) + (1 if x["id"] in related else 0)), x["id"]))
+        related_ranked = [item for item in ranked if item["id"] in related]
 
         def local_selection():
-            # Greedy coverage: postpone an almost duplicate item until other groups are seen.
+            # Feedback targets consume available slots first so the reviewed group is not
+            # displaced by unrelated high-scoring findings when the budget is tight.
             selected, deferred, covered = [], [], set()
-            for item in ranked:
-                (deferred if item["id"] in covered else selected).append(item["id"])
+            selected_ids = set()
+            for item in related_ranked[:budget]:
+                if item["id"] not in selected_ids:
+                    selected.append(item["id"])
+                    selected_ids.add(item["id"])
                 covered.update(n["id"] for n in item["consistency"]["neighbors"] if n["similarity"] >= 0.9)
-            return (selected + deferred)[:budget]
+
+            # Greedy coverage: postpone an almost duplicate item until other groups are seen.
+            for item in ranked:
+                if len(selected) >= budget:
+                    break
+                if item["id"] in selected_ids:
+                    continue
+                if item["id"] in covered:
+                    deferred.append(item)
+                else:
+                    selected.append(item["id"])
+                    selected_ids.add(item["id"])
+                covered.update(n["id"] for n in item["consistency"]["neighbors"] if n["similarity"] >= 0.9)
+                if len(selected) >= budget:
+                    break
+            for item in deferred:
+                if len(selected) >= budget:
+                    break
+                if item["id"] not in selected_ids:
+                    selected.append(item["id"])
+                    selected_ids.add(item["id"])
+            return selected[:budget]
 
         if provider.mode == "llm" and ranked:
+            selection_size = min(budget, len(ranked), 80)
+            required_related = related_ranked[:selection_size]
+            required_ids = {item["id"] for item in required_related}
+            compact_items = required_related + [item for item in ranked if item["id"] not in required_ids]
+            compact_items = compact_items[:80]
             compact = [{"id": x["id"], "text": x["text"], "decision": x["decision"],
-                        "conflict_ids": x["consistency"]["neighbor_ids"]} for x in ranked[:80]]
+                        "conflict_ids": x["consistency"]["neighbor_ids"]} for x in compact_items]
             response_issue = None
-            selection_size = min(budget, len(compact))
             try:
                 result = provider.ask(self.name, {"candidates": compact, "budget": budget,
                                       "selection_size": selection_size,
@@ -70,16 +100,26 @@ class QueueAgent:
             allowed = {x["id"] for x in compact}
             valid_answer = (isinstance(ids, list) and len(ids) == selection_size
                             and all(isinstance(x, str) and x in allowed for x in ids)
-                            and len(ids) == len(set(ids)) and isinstance(result.get("reason"), str))
+                            and len(ids) == len(set(ids)) and required_ids.issubset(ids)
+                            and isinstance(result.get("reason"), str))
             if valid_answer:
                 reason = result["reason"]
             else:
                 ids = local_selection()
-                reason = ((response_issue + " ") if response_issue else "Ответ агента очереди не прошёл проверку. ")
+                missing_related = (isinstance(result, dict) and isinstance(result.get("selected_ids"), list)
+                                   and not required_ids.issubset(
+                                       item for item in result["selected_ids"] if isinstance(item, str)
+                                   ))
+                if response_issue:
+                    reason = response_issue + " "
+                elif missing_related:
+                    reason = "Ответ пропустил связанные с ответом человека строки. "
+                else:
+                    reason = "Ответ агента очереди не прошёл проверку. "
                 reason += "Применена локальная очередь из допустимых строк; решения проверяющих агентов сохранены."
         else:
             ids = local_selection()
-            reason = "Сначала вероятные ошибки и затронутые решением группы; почти дубликаты отложены ради покрытия."
+            reason = "Сначала связанные с ответом человека строки (в пределах бюджета), затем вероятные ошибки; почти дубликаты отложены ради покрытия."
         return {"selected_ids": ids, "remaining_ids": [x["id"] for x in ranked if x["id"] not in ids],
                 "budget": budget, "candidate_count": len(candidates), "reason": reason,
                 "related_ids": sorted(related - reviewed)}
