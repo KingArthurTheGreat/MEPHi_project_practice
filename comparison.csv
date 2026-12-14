@@ -1,0 +1,61 @@
+﻿Набор;№;Обращение;Эталон;main;v2;v3;v3 верно;Объяснение v3
+fresh40;1;На кассе оплату отклонили трижды.;payment;payment;payment;payment;да;Признаки: payment: оплат
+fresh40;2;Вместо 800 рублей списали 1800.;payment;payment;payment;payment;да;Признаки: payment: списа
+fresh40;3;Где взять электронный чек за вчера?;payment;payment;payment;payment;да;Признаки: payment: чек
+fresh40;4;Можно ли расплатиться наличными у курьера?;payment;delivery;delivery;delivery;нет;Признаки: delivery: курьер
+fresh40;5;Деньги ушли два раза за один билет.;payment;∅;∅;∅;нет;"Нет известных признаков; нужен человек."
+fresh40;6;С карты сняли 300 рублей, но заказ отмечен как неоплаченный.;payment;payment,delivery;payment;payment;да;Признаки: payment: карты
+fresh40;7;Банк запросил код для подтверждения платежа.;payment;payment;payment;payment;да;Признаки: payment: банк
+fresh40;8;Сдвиньте приезд курьера на понедельник.;delivery;delivery;delivery;delivery;да;Признаки: delivery: курьер
+fresh40;9;В пункте выдачи отдали чужую посылку.;delivery;delivery;delivery;delivery;да;Признаки: delivery: выдач
+fresh40;10;В коробке нет инструкции и двух винтов.;delivery;∅;∅;∅;нет;"Нет известных признаков; нужен человек."
+fresh40;11;Отслеживание застыло на отметке «выехал».;delivery;∅;delivery;delivery;да;Признаки: delivery: отслеж
+fresh40;12;Хочу перенести доставку с дачи домой.;delivery;delivery;delivery;delivery;да;Признаки: delivery: достав
+fresh40;13;Не тот цвет у присланного свитера.;delivery;∅;∅;∅;нет;"Нет известных признаков; нужен человек."
+fresh40;14;Заказ оплачен, но до сих пор не отправлен.;delivery;delivery;delivery;delivery;да;Признаки: delivery: отправлен
+fresh40;15;Код для входа приходит через час.;account;account;account;account;да;Признаки: account: вход
+fresh40;16;После переезда хочу сменить телефон в профиле.;account;account;account;account;да;Признаки: account: профил
+fresh40;17;Страница регистрации выдает ошибку.;account;technical;account;account;да;Признаки: account: регистрац
+fresh40;18;Восстановление пароля по почте не помогло.;account;account;account;account;да;Признаки: account: парол
+fresh40;19;Мой аккаунт заблокировали по ошибке.;account;account,technical;account;account;да;Признаки: account: аккаунт
+fresh40;20;Как связать две учетные записи?;account;account;account;account;да;Признаки: account: учетн
+fresh40;21;Вместо личного кабинета вижу запрос на авторизацию по кругу.;account;account;account;account;да;Признаки: account: кабинет
+fresh40;22;Каталог не реагирует на свайпы.;technical;∅;technical;technical;да;Признаки: technical: каталог
+fresh40;23;Сайт показывает пустую страницу на двух браузерах.;technical;technical;technical;technical;да;Признаки: technical: страниц
+fresh40;24;Кнопка фильтра перестала отвечать.;technical;technical;technical;technical;да;Признаки: technical: кнопк
+fresh40;25;Приложение зависает при выборе цвета.;technical;technical;technical;technical;да;Признаки: technical: завис
+fresh40;26;После обновления картинки стали размытыми.;technical;payment,technical;payment,technical;payment,technical;нет;"Признаки: payment: карт; technical: обновлен"
+fresh40;27;Не сохраняется список избранного.;technical;∅;∅;∅;нет;"Нет известных признаков; нужен человек."
+fresh40;28;Нажимаю на корзину, вылетаю на рабочий стол.;technical;technical;technical;technical;да;Признаки: technical: корзин
+fresh40;29;Отмените покупку до отгрузки.;refund;refund;refund;refund;да;Признаки: refund: отмен
+fresh40;30;Хочу вернуть куртку, размер не подошел.;refund;refund;refund;refund;да;Признаки: refund: вернуть
+fresh40;31;Можно ли сдать товар без упаковки?;refund;delivery;delivery,refund;delivery,refund;нет;"Признаки: delivery: упаков; refund: сдать товар"
+fresh40;32;Деньги после возврата так и не пришли.;refund;refund;refund;refund;да;Признаки: refund: возврат
+fresh40;33;Курьер потерял коробку, прошу компенсацию.;refund;delivery,refund;refund;refund;да;Признаки: refund: компенсац
+fresh40;34;Как аннулировать предзаказ?;refund;delivery;refund;refund;да;Признаки: refund: аннулир
+fresh40;35;Я передумал, больше не хочу эту покупку. Как её отменить?;refund;refund;refund;refund;да;Признаки: refund: отмен
+fresh40;36;Курьер опаздывает. Отдельно нужен чек.;delivery,payment;payment,delivery;payment,delivery;payment,delivery;да;"Признаки: payment: чек; delivery: курьер"
+fresh40;37;Сбросьте пароль и пришлите чек за подписку.;account,payment;payment,account;payment,account;payment,account;да;"Признаки: payment: чек; account: парол"
+fresh40;38;Не запускается поиск, а ещё прошу отменить заказ.;technical,refund;delivery,refund;technical,refund;technical,refund;да;"Признаки: technical: не запуска; refund: отмен"
+fresh40;39;У вас есть вакансии на полставки?;;∅;∅;∅;да;"Нет известных признаков; нужен человек."
+fresh40;40;Почему это случилось со мной второй раз?;;∅;∅;∅;да;"Нет известных признаков; нужен человек."
+context20;1;Вход уже работает, но где мой заказ?;delivery;delivery,account;delivery,account;delivery;да;Признаки: delivery: где мой заказ
+context20;2;Войти в кабинет не удалось, помогите.;account;account;account;account;да;Признаки: account: войти
+context20;3;Деньги уже поступили, но посылка пропала.;delivery;delivery;delivery;delivery;да;Признаки: delivery: посыл
+context20;4;Деньги за отмену до сих пор не поступили.;refund;refund;refund;refund;да;Признаки: refund: отмен
+context20;5;С доставкой всё хорошо, хочу сменить пароль.;account;delivery,account;delivery,account;account;да;Признаки: account: парол
+context20;6;Доставка задерживается, и еще заблокировали аккаунт.;delivery,account;delivery,account;delivery,account;delivery,account;да;"Признаки: delivery: достав; account: аккаунт"
+context20;7;С регистрацией проблем нет, почему банк отклоняет платеж?;payment;payment;payment,account;payment;да;Признаки: payment: банк
+context20;8;Регистрация зависла на первом шаге.;account;technical;account;account;да;Признаки: account: регистрац
+context20;9;У меня нет претензий к оплате, почините поиск.;technical;payment;payment;technical;да;Признаки: technical: поиск
+context20;10;Не могу оплатить покупку через приложение.;payment;payment,technical;payment;payment;да;Признаки: payment: оплат
+context20;11;Посылка приехала вовремя, но кнопка поиска зависла.;technical;delivery,technical;delivery;technical;да;Признаки: technical: поиск
+context20;12;Посылку привезли не вовремя.;delivery;delivery;delivery;delivery;да;Признаки: delivery: посыл
+context20;13;С паролем всё в порядке, но курьер не позвонил.;delivery;delivery,account;delivery,account;delivery;да;Признаки: delivery: курьер
+context20;14;Пароль не подходит. И еще нужна компенсация за брак.;account,refund;account,refund;account,refund;account,refund;да;"Признаки: account: парол; refund: компенсац"
+context20;15;Вопрос не относится к доставке, как получить чек?;payment;payment,delivery;payment,delivery;payment;да;Признаки: payment: чек
+context20;16;Курьер оставил чек, но я его потерял. Пришлите копию чека.;payment;payment,delivery;payment,delivery;payment,delivery;нет;"Признаки: payment: чек; delivery: курьер"
+context20;17;Я вошел в аккаунт, а теперь хочу отменить покупку.;refund;account,refund;account,refund;refund;да;Признаки: refund: отмен
+context20;18;Не могу войти, хотя пароль восстановили.;account;account;account;account;да;Признаки: account: войти
+context20;19;С оплатой все нормально, но заказ хочу аннулировать.;refund;payment,delivery;payment,refund;refund;да;Признаки: refund: аннулир
+context20;20;Зависает сайт. Отдельно нужна помощь с авторизацией.;technical,account;account,technical;account,technical;account,technical;да;"Признаки: account: авториз; technical: завис"
