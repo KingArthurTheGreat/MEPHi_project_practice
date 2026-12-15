@@ -38,13 +38,15 @@ class ArbiterAgent:
             result.update(action="review", proposed_label=None, reason="Семантическая проверка неоднозначна; нужен человек.")
         if result["action"] == "keep" and labels[0] != record.label:
             result.update(action="review", proposed_label=None, reason="Арбитр и семантический агент разошлись; нужен человек.")
+        if result["action"] == "keep" and result["confidence"] < 0.65:
+            result.update(action="review", proposed_label=None, reason="Арбитр недостаточно уверен в сохранении метки; нужен человек.")
         if result["action"] == "change" and (len(labels) != 1 or proposal != labels[0] or proposal == record.label or result["confidence"] < 0.65):
             result.update(action="review", proposed_label=None, reason="Предложение изменить метку не прошло проверку оснований.")
         if result["action"] == "keep" and proposal not in {None, record.label}:
             raise ValueError("keep не может менять метку.")
         if result["action"] == "keep":
             result["proposed_label"] = record.label
-        if result["action"] == "review":
+        if result["action"] in {"review", "recheck"}:
             result["proposed_label"] = None
         return result
 
