@@ -1,11 +1,33 @@
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+
+# Python environments and build output
 __pycache__/
 *.py[cod]
 .venv/
-.env
+venv/
+*.egg-info/
+build/
+dist/
 .build/
-node_modules/
-runtime/
-*.log
-.DS_Store
-~$*
+.pytest_cache/
+.coverage
+htmlcov/
 
+# Runtime state and recordings
+runtime/
+output/
+.playwright-mcp/
+*.log
+*.sqlite3
+*.sqlite3-shm
+*.sqlite3-wal
+
+# Editor and OS files
+.DS_Store
+.idea/
+.vscode/
+~$*
+node_modules/

@@ -66,8 +66,8 @@ def main():
                     # A completed run can already contain subsequent human feedback.
                     result = json.loads((args.out / "report.json").read_text(encoding="utf-8"))
             else:
-                if (args.out / "audit.sqlite3").exists():
-                    raise ValueError("В папке есть контрольная точка. Используйте --resume или другую --out.")
+                if (args.out / "report.json").exists() or (args.out / "audit.sqlite3").exists():
+                    raise ValueError("Папка занята. Выберите другую --out или --resume для контрольной точки.")
                 result = run_audit(*options)
                 save_run(result, args.out)
             print(json.dumps({"output": str(args.out.resolve()), "rows": len(records), "queued": len(result["queue"]["selected_ids"]), "usage": result["usage"]}, ensure_ascii=False, indent=2))
@@ -78,8 +78,10 @@ def main():
             result = json.loads((args.run / "report.json").read_text(encoding="utf-8"))
             provider = DemoProvider() if result["mode"] == "demo" else OpenAICompatibleProvider(root / "runtime/cache")
             updated = apply_feedback(result, args.id, args.label, provider)
-            save_run(updated, args.run)
-            print(json.dumps(updated["feedback"][-1], ensure_ascii=False, indent=2))
+            if updated is not result:
+                save_run(updated, args.run)
+            event = next(x for x in reversed(updated["feedback"]) if x["record_id"] == args.id)
+            print(json.dumps(event, ensure_ascii=False, indent=2))
     except (ValueError, RuntimeError, OSError) as exc:
         parser.exit(2, f"Ошибка: {exc}\n")
 

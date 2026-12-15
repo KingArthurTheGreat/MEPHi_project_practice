@@ -1,3 +1,3 @@
-"""Independent KP2 project. No third-party runtime dependencies."""
-__version__ = "0.1.0"
+"""Text label auditing with evidence and human review."""
 
+__version__ = "1.0.0"

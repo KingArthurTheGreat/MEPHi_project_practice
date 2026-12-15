@@ -3,11 +3,11 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "label-audit-kp2"
-version = "0.1.0"
+name = "label-audit"
+version = "1.0.0"
 description = "Метка под вопросом: пять агентов проверки текстовой разметки"
 requires-python = ">=3.10"
-dependencies = ["langgraph>=1.0,<2"]
+dependencies = ["langgraph==1.2.25"]
 
 [project.scripts]
 label-audit = "label_audit.cli:main"

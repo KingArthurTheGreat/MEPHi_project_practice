@@ -302,13 +302,28 @@ class WebTests(unittest.TestCase):
         with self.request("/api/audit", {"csv": original, "mode": "demo", "budget": 2}) as r:
             result = json.load(r)
         self.assertEqual(result["findings"][0]["decision"]["action"], "change")
-        with self.request("/api/feedback", {"id": "a", "label": "account"}) as r:
+        with self.request("/api/feedback", {"id": "a", "label": "account", "run_id": result["run_id"]}) as r:
             result = json.load(r)
         self.assertEqual(result["input_records"][0]["label"], "delivery")
-        with self.request("/api/reviewed") as r:
+        with self.request("/api/reviewed?run_id=" + result["run_id"]) as r:
             exported = r.read().decode("utf-8-sig")
         self.assertIn("a,Не могу войти после смены пароля.,account", exported)
         self.assertTrue(list((self.root / "runtime/runs").glob("*/feedback.jsonl")))
+
+    def test_stale_tab_cannot_write_or_download_another_run(self):
+        payload = {"csv": "id,text,label\na,Не могу войти,delivery\n"}
+        with self.request("/api/audit", payload) as r:
+            old = json.load(r)["run_id"]
+        with self.request("/api/audit", payload) as r:
+            new = json.load(r)["run_id"]
+        self.assertNotEqual(old, new)
+        for path, data in [("/api/feedback", {"run_id": old, "id": "a", "label": "account"}),
+                           ("/api/reviewed?run_id=" + old, None), ("/api/export", None)]:
+            with self.assertRaises(urllib.error.HTTPError) as error:
+                self.request(path, data)
+            self.assertEqual(error.exception.code, 409)
+        for key in (old, new):
+            self.assertEqual((self.root / "runtime/runs" / key / "feedback.jsonl").read_text(), "")
 
     def test_rejects_foreign_origin(self):
         with self.assertRaises(urllib.error.HTTPError) as ctx:

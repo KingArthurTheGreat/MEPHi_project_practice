@@ -10,7 +10,7 @@ def validate_queue_goal(goal):
 
 
 class QueueAgent:
-    """Owner proposal: Курилов Максим. Tool: budgeted selection and feedback routing."""
+    """Select a review queue within the budget and route feedback."""
     name = "queue"
 
     @staticmethod

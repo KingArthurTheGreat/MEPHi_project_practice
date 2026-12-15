@@ -2,7 +2,7 @@ from ..models import probability
 
 
 class ArbiterAgent:
-    """Owner proposal: Хримян Артур. Tool: one bounded semantic recheck."""
+    """Combine evidence and allow one bounded semantic recheck."""
     name = "arbiter"
 
     def run(self, record, semantic, consistency, spec, provider, recheck_allowed=True):

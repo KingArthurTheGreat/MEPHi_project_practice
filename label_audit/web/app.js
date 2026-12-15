@@ -10,6 +10,7 @@ async function request(url, payload){const r=await fetch(url,payload===undefined
 async function demo(){csv=await (await fetch('/api/demo')).text();$('file-name').textContent='Учебный набор · 120 синтетических обращений';}
 function visibleRows(){const mode=$('filter').value; const reviewed=new Set(run.feedback.map(f=>f.record_id));if(mode==='queue'){const map=new Map(run.findings.map(f=>[f.id,f]));return run.queue.selected_ids.map(id=>map.get(id));}return run.findings.filter(f=>mode==='all'||(mode==='human'?reviewed.has(f.id):f.decision.action===mode));}
 function render(){
+ document.querySelectorAll('.exports a').forEach(a=>a.search='?run_id='+run.run_id);
  $('results').hidden=false;$('empty').hidden=true;$('total').textContent=run.findings.length;$('candidates').textContent=run.queue.candidate_count;$('queued').textContent=run.queue.selected_ids.length;$('reviewed').textContent=new Set(run.feedback.map(f=>f.record_id)).size;
  $('queue-reason').textContent=run.queue.reason;$('disclosure').textContent=run.mode==='demo'?'Демо: эвристики, без вызовов LLM. Синтетические данные предназначены для проверки прототипа.':`LLM: ${run.usage.model}. Решения требуют подтверждения. Число обращений к API в исходном запуске: ${run.usage.calls}.`;
  const rows=visibleRows();if(!rows.some(r=>r.id===selected))selected=rows[0]?.id||null;$('list').replaceChildren();
@@ -26,7 +27,7 @@ function renderDetail(f){
  d.append(node('h3','Похожие обращения'));
  f.consistency.neighbors.slice(0,2).forEach(n=>{const el=node('div',n.text,'neighbor');el.append(node('small',`${labelName(n.label)} · сходство текстов ${(n.similarity*100).toFixed(0)}% · ${n.id}`));d.append(el);});
  const form=node('div',undefined,'decision-form');const label=node('label','Подтвердите итоговую метку');label.htmlFor='human-label';const select=node('select');select.id='human-label';taxonomy.classes.forEach(c=>{const o=node('option',c.name);o.value=c.id;select.append(o);});select.value=f.decision.proposed_label||f.label;const btn=node('button','Подтвердить','primary');const actions=node('div',undefined,'actions');actions.append(select,btn);form.append(label,actions,node('p','Решение попадёт в журнал. Агент очереди перепроверит связанные обращения.','muted'));if(f.human_label)form.append(node('p','Ранее подтверждено: '+labelName(f.human_label),'saved'));
- btn.onclick=async()=>{btn.disabled=true;$('error').hidden=true;busy(true,'Сохраняем решение и пересматриваем связанную группу…');try{run=await request('/api/feedback',{id:f.id,label:select.value});render();}catch(e){fail(e);btn.disabled=false;}finally{busy(false);}};d.append(form);
+ btn.onclick=async()=>{btn.disabled=true;$('error').hidden=true;busy(true,'Сохраняем решение и пересматриваем связанную группу…');try{run=await request('/api/feedback',{id:f.id,label:select.value,run_id:run.run_id});render();}catch(e){fail(e);btn.disabled=false;}finally{busy(false);}};d.append(form);
 }
 $('filter').onchange=()=>{selected=null;if(run)render();};
 $('demo').onclick=()=>demo().catch(fail);

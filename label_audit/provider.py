@@ -252,6 +252,7 @@ class OpenAICompatibleProvider:
         if (self.max_calls < 1 or not math.isfinite(self.timeout) or self.timeout <= 0 or self.max_tokens < 50
                 or not math.isfinite(self.request_interval) or not 0 <= self.request_interval <= 60):
             raise ProviderError("Некорректный лимит API.")
+        self.journal = None
         self.cache_dir = cache_dir
         self.calls = self.cache_hits = self.input_tokens = self.output_tokens = 0
         self.tokens_reported = True
@@ -304,21 +305,26 @@ class OpenAICompatibleProvider:
         # The cache binds endpoint, exact model, prompt and complete payload; no API key is persisted.
         path = self.cache_dir / (digest({"endpoint": self.base_url, "body": body}) + ".json")
         if path.exists():
+            if self.journal:
+                self.journal.hit(path.stem)
             self.cache_hits += 1
             return self.read_cached_response(path)["result"]
         headers = {"Content-Type": "application/json"}
+        if self.journal:
+            self.journal.check(path.stem)
         token = self.authorization()
         if token:
             headers["Authorization"] = "Bearer " + token
         req = urllib.request.Request(self.base_url + "/chat/completions",
                                      data=json.dumps(body).encode("utf-8"), headers=headers, method="POST")
-        for attempt in range(2):
+        for local_attempt in range(2):
             if self.calls >= self.max_calls:
                 raise BudgetExceeded(f"Достигнут лимит {self.max_calls} обращений к API. Увеличьте LLM_MAX_CALLS или уменьшите набор.")
             wait = self.next_request_at - time.monotonic()
             if wait > 0:
                 time.sleep(wait)
             self.next_request_at = time.monotonic() + self.request_interval
+            attempt = self.journal.begin(path.stem) - 1 if self.journal else local_attempt
             self.calls += 1
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout, **({"context": self.ssl_context} if self.is_gigachat else {})) as response:
@@ -372,12 +378,14 @@ class OpenAICompatibleProvider:
                         daily = source == "openrouter_free_tier_daily" or "free-models-per-day" in str(error.get("message", ""))
                     except (ValueError, TypeError, AttributeError):
                         daily = False
+                    delay = retry_delay(exc.headers)
+                    if self.journal:
+                        self.journal.rate_limited(path.stem, attempt + 1, delay)
                     if daily:
                         raise RateLimitExceeded(
                             "Исчерпан суточный лимит бесплатных моделей OpenRouter (HTTP 429). "
                             "Дождитесь сброса квоты или используйте тариф с большим лимитом. "
                             "Смена бесплатной модели не обновляет общую квоту. Полученные ответы сохранены в кэше.") from None
-                    delay = retry_delay(exc.headers)
                     if attempt == 0 and delay <= 60 and self.calls < self.max_calls:
                         time.sleep(delay)
                         continue
@@ -405,6 +413,8 @@ class OpenAICompatibleProvider:
         # Cache IO is outside the retry loop: a disk error must never duplicate a paid call.
         write_json(path, {"result": result, "usage": usage, "model": self.model,
                           "actual_model": envelope.get("model", self.model)})
+        if self.journal:
+            self.journal.cached(path.stem, attempt + 1)
         return result
 
     def usage(self) -> dict:

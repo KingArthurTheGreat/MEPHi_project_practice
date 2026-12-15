@@ -7,7 +7,7 @@ import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from .config import load_env
 from .models import load_taxonomy, parse_csv
@@ -45,6 +45,8 @@ def make_server(root: Path, port=8765):
                 with lock:
                     if not state["run"]:
                         self.send(404, {"error": "Сначала запустите проверку."})
+                    elif parse_qs(urlparse(self.path).query).get("run_id") != [state["run"]["run_id"]]:
+                        self.send(409, {"error": "Запуск сменился. Обновите страницу."})
                     else:
                         self.send(200, ("\ufeff" + csv_content(state["run"], corrected=path.endswith("reviewed"))).encode("utf-8"), "text/csv; charset=utf-8", "reviewed.csv" if path.endswith("reviewed") else "recommendations.csv")
             elif path == "/api/demo":
@@ -90,14 +92,19 @@ def make_server(root: Path, port=8765):
                         result = run_audit(records, taxonomy, provider, budget, payload.get("queue_goal", "errors"),
                                            payload.get("arbitration", "full"))
                         run_dir = root / "runtime/runs" / uuid.uuid4().hex[:12]
+                        result["run_id"] = run_dir.name
                         save_run(result, run_dir)
                         state.update(run=result, path=run_dir)
                     elif self.path == "/api/feedback":
                         if state["run"] is None:
                             raise ValueError("Сначала запустите проверку.")
+                        if payload.get("run_id") != state["run"]["run_id"]:
+                            self.send(409, {"error": "Запуск сменился. Обновите страницу."})
+                            return
                         provider = DemoProvider() if state["run"]["mode"] == "demo" else OpenAICompatibleProvider(root / "runtime/cache")
                         result = apply_feedback(state["run"], payload.get("id"), payload.get("label"), provider)
-                        save_run(result, state["path"])
+                        if result is not state["run"]:
+                            save_run(result, state["path"])
                         state["run"] = result
                     else:
                         self.send(404, {"error": "Не найдено."})

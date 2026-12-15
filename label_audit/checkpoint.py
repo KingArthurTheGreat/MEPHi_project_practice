@@ -2,6 +2,7 @@
 import json
 import sqlite3
 import time
+from collections import Counter
 from contextlib import contextmanager
 
 from .models import digest
@@ -52,6 +53,8 @@ class AuditCheckpoint:
             for name in ("calls", "cache_hits", "input_tokens", "output_tokens", "estimated_cost"):
                 a, b = before.get(name), after.get(name)
                 delta[name] = b - a if a is not None and b is not None else None
+            if "fixture_requests" in after:
+                delta["fixture_requests"] = dict(Counter(after["fixture_requests"]) - Counter(before["fixture_requests"]))
             self.db.execute("INSERT INTO steps VALUES (?, ?, ?, ?)",
                             (key, json.dumps(result, ensure_ascii=False), json.dumps(delta), time.monotonic() - started))
             return result
@@ -63,6 +66,9 @@ class AuditCheckpoint:
         for raw, seconds in self.db.execute("SELECT usage, seconds FROM steps WHERE name != 'export'"):
             elapsed += seconds
             for key, value in json.loads(raw).items():
+                if key == "fixture_requests":
+                    totals.setdefault(key, Counter()).update(value)
+                    continue
                 previous = totals.get(key, 0)
                 totals[key] = previous + value if previous is not None and value is not None else None
         return {**usage, **totals}, round(elapsed, 6)

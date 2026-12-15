@@ -99,4 +99,3 @@ def contextual_hits(text, spec, fallback):
             if cue not in hits[key]:
                 hits[key].append(cue)
     return hits
-

@@ -57,7 +57,7 @@ def human_review(record, issue):
 
 
 class SemanticAgent:
-    """Owner proposal: Беседин Артем. Tool: instruction lookup / neighbor request."""
+    """Evaluate text against class definitions and request neighbor evidence."""
     name = "semantic"
 
     def run(self, record, spec, provider, neighbors=None):

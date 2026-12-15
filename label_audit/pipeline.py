@@ -119,12 +119,16 @@ def apply_feedback(result, record_id, label, provider):
     by_id = {x["id"]: x for x in updated["findings"]}
     if record_id not in by_id:
         raise ValueError("Неизвестный ID строки.")
+    latest = {x["record_id"]: x["label"] for x in updated["feedback"]}
+    if latest.get(record_id) == label:
+        return result
     queue_agent = QueueAgent()
-    targets = queue_agent.feedback_targets(by_id[record_id], updated["findings"])
+    targets = [key for key in queue_agent.feedback_targets(by_id[record_id], updated["findings"])
+               if key not in latest]
     event = {"record_id": record_id, "label": label, "previous_label": by_id[record_id]["label"],
              "at": utc_now(), "source": "human", "recheck_ids": targets}
     updated["feedback"].append(event)
-    latest = {x["record_id"]: x["label"] for x in updated["feedback"]}
+    latest[record_id] = label
     records = [Record(r["id"], r["text"], latest.get(r["id"], r["label"])) for r in updated["input_records"]]
     index = NeighborIndex(records)
     for r in records:
